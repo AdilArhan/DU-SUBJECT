@@ -1,0 +1,350 @@
+<meta name='viewport' content='width=device-width, initial-scale=1'/><!doctype html>
+
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DU A-Unit -- Merit Predictor (Updated 31 departments)</title>
+  <style>
+    :root{
+      --bg:#f5f7fb; --card:#ffffff; --muted:#6b7280;
+      --green:#10b981; --yellow:#f59e0b; --red:#ef4444;
+      --accent:#2563eb;
+    }
+    *{box-sizing:border-box;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,"Helvetica Neue",Arial;}
+    body{margin:0;background:linear-gradient(180deg,#eef2ff 0%,var(--bg) 100%);padding:28px;}
+    .container{max-width:920px;margin:0 auto;}
+    header{display:flex;gap:16px;align-items:center;margin-bottom:20px;}
+    header h1{font-size:20px;margin:0;color:#0f172a;}
+    .card{background:var(--card);border-radius:12px;padding:18px;box-shadow:0 6px 22px rgba(15,23,42,0.06);}
+    .input-row{display:flex;gap:12px;align-items:center;margin-top:12px;}
+    input[type="number"]{flex:1;padding:12px 14px;border-radius:10px;border:1px solid #e6e9ef;font-size:16px;}
+    button{background:var(--accent);color:white;padding:12px 14px;border-radius:10px;border:0;font-weight:600;cursor:pointer;}
+    .controls{display:flex;gap:8px;align-items:center;margin-top:12px;flex-wrap:wrap;}
+    .small{font-size:13px;color:var(--muted);}
+    .results{margin-top:18px;display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:12px;}
+    .subject{border-radius:10px;padding:12px;border-left:6px solid transparent;display:flex;flex-direction:column;gap:6px;background:#fff;}
+    .subject h3{margin:0;font-size:15px;}
+    .meta{font-size:13px;color:var(--muted);}
+    .badge{display:inline-block;padding:6px 8px;border-radius:999px;font-weight:700;font-size:13px;color:white;}
+    .legend{display:flex;gap:8px;align-items:center;margin-top:12px;}
+    .legend .item{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted);}
+    .legend .dot{width:12px;height:12px;border-radius:50%;}
+    .upload{margin-top:12px;display:flex;gap:8px;align-items:center;}
+    .footer{margin-top:14px;color:var(--muted);font-size:13px;}
+    .settings{display:flex;gap:8px;align-items:center;margin-left:auto;}
+    select,input[type="file"]{padding:8px;border-radius:8px;border:1px solid #e6e9ef;}
+    .row{display:flex;align-items:center;gap:12px;}
+    @media(max-width:560px){header{flex-direction:column;align-items:flex-start;gap:8px;}.settings{margin-left:0;}}
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>DU A-Unit Merit Predictor -- Updated 31 Departments</h1>
+        <div class="small">Use your merit position. If your merit position ≤ department's Last Merit → you are inside that final range and have probability to get the subject.</div>
+      </div>
+      <div class="settings small">
+        <label>Close-threshold:
+          <select id="thresholdSelect" title="How close is 'possible'">
+            <option value="20">+20 positions</option>
+            <option value="50" selected>+50 positions</option>
+            <option value="100">+100 positions</option>
+          </select>
+        </label>
+      </div>
+    </header><div class="card">
+  <div style="display:flex;gap:12px;align-items:center;">
+    <input id="meritInput" type="number" placeholder="Enter your merit position (e.g. 2100). Lower is better (1 = top)." min="1" />
+    <button id="checkBtn">Check Subjects</button>
+    <button id="resetBtn" style="background:#64748b">Reset</button>
+  </div>
+
+  <div class="controls">
+    <div class="small">Sort mode: <strong>Closest Cut-off First (R2)</strong></div>
+    <div style="margin-left:auto" class="small">Data source: <strong>Updated 31 departments (2025 data)</strong></div>
+  </div>
+
+  <div class="upload">
+    <div class="small">Or upload CSV (name,last_merit)</div>
+    <input id="csvUpload" type="file" accept=".csv" />
+  </div>
+
+  <div class="legend">
+    <div class="item"><span class="dot" style="background:var(--green)"></span><strong>Probable</strong> -- your merit ≤ last merit</div>
+    <div class="item"><span class="dot" style="background:var(--yellow)"></span><strong>Possible</strong> -- within threshold above last merit</div>
+    <div class="item"><span class="dot" style="background:var(--red)"></span><strong>Unlikely</strong> -- above threshold</div>
+  </div>
+
+  <div class="results" id="resultsArea" aria-live="polite" style="margin-top:18px;"></div>
+
+  <div class="footer small">
+    Note: Lower merit position is better (1 is top). Replace the sample rows in JS with the updated 31 departments and Last Merit values.
+  </div>
+</div>
+
+  </div>  <script>
+    let departments = [
+      {name: 'Applied Statistics and Data Science (ISRT)', last_merit: 2160},
+      {name: 'Computer Science and Engineering', last_merit: 713},
+      {name: 'Genetic Engineering and Biotechnology', last_merit: 879},
+      {name: 'Pharmacy', last_merit: 1259},
+      {name: 'Physics', last_merit: 4095},
+      {name: 'Software Engineering (IIT)', last_merit: 1221},
+      {name: 'Electrical and Electronic Engineering', last_merit: 1763},
+      {name: 'Robotics and Mechatronics Engineering', last_merit: 1949},
+      {name: 'Applied Chemistry and Chemical Engineering', last_merit: 1596},
+      {name: 'Mathematics', last_merit: 3688},
+      {name: 'Nuclear Engineering', last_merit: 2132},
+      {name: 'Biochemistry and Molecular Biology', last_merit: 2117},
+      {name: 'Microbiology', last_merit: 2233},
+      {name: 'Applied Mathematics', last_merit: 2672},
+      {name: 'Chemistry', last_merit: 2581},
+      {name: 'Leather Engineering', last_merit: 5324},
+      {name: 'Psychology', last_merit: 5026},
+      {name: 'Zoology', last_merit: 4518},
+      {name: 'Oceanography', last_merit: 5101},
+      {name: 'Statistics', last_merit: 3747},
+      {name: 'Leather Products Engineering', last_merit: 5465},
+      {name: 'Disaster Science and Climate Resilience', last_merit: 5206},
+      {name: 'Nutrition and Food Science', last_merit: 3646},
+      {name: 'Fisheries', last_merit: 3636},
+      {name: 'Botany', last_merit: 4988},
+      {name: 'Soil, Water & Environment', last_merit: 5246},
+      {name: 'Footwear Engineering', last_merit: 5445},
+      {name: 'Education and Research', last_merit: 5375},
+      {name: 'Geography and Environment', last_merit: 5421},
+      {name: 'Meteorology', last_merit: 5257},
+      {name: 'Geology', last_merit: 5431}
+    ];
+
+    const meritInput = document.getElementById('meritInput');
+    const checkBtn = document.getElementById('checkBtn');
+    const resultsArea = document.getElementById('resultsArea');
+    const thresholdSelect = document.getElementById('thresholdSelect');
+    const resetBtn = document.getElementById('resetBtn');
+
+    function escapeHtml(text){ return text.replace(/[&<>'"`]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;','\'':'&#39;','`':'&#96;'})[c]); }
+
+    function renderCard(subj, merit, threshold){
+      const diff = merit - subj.last_merit;
+      let status='unlikely', color='var(--red)', label='Unlikely';
+      if(diff <=0){status='probable'; color='var(--green)'; label='Probable';}
+      else if(diff<=threshold){status='possible'; color='var(--yellow)'; label='Possible';}
+      const margin=subj.last_merit - merit;
+      const marginText = margin>=0 ? `${margin} positions inside final range` : `${Math.abs(diff)} positions above final merit`;
+      const card = document.createElement('div');
+      card.className='subject card';
+      card.style.borderLeftColor=color;
+      card.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center;"><h3>${escapeHtml(subj.name)}</h3><span class="badge" style="background:${color}">${label}</span></div><div class="meta">Last Merit (2025): <strong>${subj.last_merit}</strong> • ${escapeHtml(marginText)}</div>`;
+      return card;
+    }
+
+    function sortDepartments(list, merit, threshold){
+      return list.slice().sort((a,b)=>{
+        const diffA = merit - a.last_merit, diffB = merit - b.last_merit;
+        const statusRank = s=>s<=0?0:(s<=threshold?1:2);
+        const sa=statusRank(diffA), sb=statusRank(diffB);
+        if(sa!=sb) return sa-sb;
+        return diffA-diffB;
+      });
+    }
+
+    function showResults(){
+      const merit=Number(meritInput.value), threshold=Number(thresholdSelect.value);
+      if(!merit || merit<=0){resultsArea.innerHTML='<div class="small">Please enter a valid merit position.</div>'; return;}
+      resultsArea.innerHTML='';
+      const sorted=sortDepartments(departments, merit, threshold);
+      sorted.forEach(sub=>resultsArea.appendChild(renderCard(sub, merit, threshold)));
+    }
+
+    checkBtn.addEventListener('click',showResults);
+    meritInput.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault(); showResults();}});
+    resetBtn.addEventListener('click',()=>{meritInput.value=''; resultsArea.innerHTML='';});
+  </script></body>
+</html><script>let departments = [
+  {name: 'Applied Statistics and Data Science (ISRT)', last_merit: 2160},
+  {name: 'Computer Science and Engineering', last_merit: 713},
+  {name: 'Genetic Engineering and Biotechnology', last_merit: 879},
+  {name: 'Pharmacy', last_merit: 1259},
+  {name: 'Physics', last_merit: 4095},
+  {name: 'Software Engineering (IIT)', last_merit: 1221},
+  {name: 'Electrical and Electronic Engineering', last_merit: 1763},
+  {name: 'Robotics and Mechatronics Engineering', last_merit: 1949},
+  {name: 'Applied Chemistry and Chemical Engineering', last_merit: 1596},
+  {name: 'Mathematics', last_merit: 3688},
+  {name: 'Nuclear Engineering', last_merit: 2132},
+  {name: 'Biochemistry and Molecular Biology', last_merit: 2117},
+  {name: 'Microbiology', last_merit: 2233},
+  {name: 'Applied Mathematics', last_merit: 2672},
+  {name: 'Chemistry', last_merit: 2581},
+  {name: 'Leather Engineering', last_merit: 5324},
+  {name: 'Psychology', last_merit: 5026},
+  {name: 'Zoology', last_merit: 4518},
+  {name: 'Oceanography', last_merit: 5101},
+  {name: 'Statistics', last_merit: 3747},
+  {name: 'Leather Products Engineering', last_merit: 5465},
+  {name: 'Disaster Science and Climate Resilience', last_merit: 5206},
+  {name: 'Nutrition and Food Science', last_merit: 3646},
+  {name: 'Fisheries', last_merit: 3636},
+  {name: 'Botany', last_merit: 4988},
+  {name: 'Soil, Water & Environment', last_merit: 5246},
+  {name: 'Footwear Engineering', last_merit: 5445},
+  {name: 'Education and Research', last_merit: 5375},
+  {name: 'Geography and Environment', last_merit: 5421},
+  {name: 'Meteorology', last_merit: 5257},
+  {name: 'Geology', last_merit: 5431}
+];
+
+const meritInput = document.getElementById('meritInput');
+const checkBtn = document.getElementById('checkBtn');
+const resultsArea = document.getElementById('resultsArea');
+const thresholdSelect = document.getElementById('thresholdSelect');
+const resetBtn = document.getElementById('resetBtn');
+
+function escapeHtml(text){
+  return text.replace(/[&<>'"`]/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;', '`':'&#96;'
+  })[c]);
+}
+
+function renderCard(subj, merit, threshold){
+  const diff = merit - subj.last_merit;
+  let status='Unlikely', color='var(--red)';
+  if(diff <= 0){ status='Probable'; color='var(--green)'; }
+  else if(diff <= threshold){ status='Possible'; color='var(--yellow)'; }
+
+  const margin = subj.last_merit - merit;
+  const marginText = margin >=0 ? `${margin} positions inside final range` : `${Math.abs(diff)} positions above final merit`;
+
+  const card = document.createElement('div');
+  card.className='subject card';
+  card.style.borderLeftColor=color;
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>${escapeHtml(subj.name)}</h3>
+      <span class="badge" style="background:${color}">${status}</span>
+    </div>
+    <div class="meta">Last Merit (2025): <strong>${subj.last_merit}</strong> • ${escapeHtml(marginText)}</div>
+  `;
+  return card;
+}
+
+function sortDepartments(list, merit, threshold){
+  return list.slice().sort((a,b)=>{
+    const diffA = merit - a.last_merit, diffB = merit - b.last_merit;
+    const rank = s => s <=0 ? 0 : (s <= threshold ? 1 : 2);
+    const sa = rank(diffA), sb = rank(diffB);
+    if(sa !== sb) return sa - sb;
+    return diffA - diffB;
+  });
+}
+
+function showResults(){
+  const merit = Number(meritInput.value);
+  const threshold = Number(thresholdSelect.value);
+  if(!merit || merit <=0){
+    resultsArea.innerHTML='<div class="small">Please enter a valid merit position.</div>';
+    return;
+  }
+  resultsArea.innerHTML='';
+  const sorted = sortDepartments(departments, merit, threshold);
+  sorted.forEach(sub => resultsArea.appendChild(renderCard(sub, merit, threshold)));
+}
+
+checkBtn.addEventListener('click', showResults);
+meritInput.addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); showResults(); }});
+resetBtn.addEventListener('click', () => { meritInput.value=''; resultsArea.innerHTML=''; });let departments = [
+  {name: 'Applied Statistics and Data Science (ISRT)', last_merit: 2160},
+  {name: 'Computer Science and Engineering', last_merit: 713},
+  {name: 'Genetic Engineering and Biotechnology', last_merit: 879},
+  {name: 'Pharmacy', last_merit: 1259},
+  {name: 'Physics', last_merit: 4095},
+  {name: 'Software Engineering (IIT)', last_merit: 1221},
+  {name: 'Electrical and Electronic Engineering', last_merit: 1763},
+  {name: 'Robotics and Mechatronics Engineering', last_merit: 1949},
+  {name: 'Applied Chemistry and Chemical Engineering', last_merit: 1596},
+  {name: 'Mathematics', last_merit: 3688},
+  {name: 'Nuclear Engineering', last_merit: 2132},
+  {name: 'Biochemistry and Molecular Biology', last_merit: 2117},
+  {name: 'Microbiology', last_merit: 2233},
+  {name: 'Applied Mathematics', last_merit: 2672},
+  {name: 'Chemistry', last_merit: 2581},
+  {name: 'Leather Engineering', last_merit: 5324},
+  {name: 'Psychology', last_merit: 5026},
+  {name: 'Zoology', last_merit: 4518},
+  {name: 'Oceanography', last_merit: 5101},
+  {name: 'Statistics', last_merit: 3747},
+  {name: 'Leather Products Engineering', last_merit: 5465},
+  {name: 'Disaster Science and Climate Resilience', last_merit: 5206},
+  {name: 'Nutrition and Food Science', last_merit: 3646},
+  {name: 'Fisheries', last_merit: 3636},
+  {name: 'Botany', last_merit: 4988},
+  {name: 'Soil, Water & Environment', last_merit: 5246},
+  {name: 'Footwear Engineering', last_merit: 5445},
+  {name: 'Education and Research', last_merit: 5375},
+  {name: 'Geography and Environment', last_merit: 5421},
+  {name: 'Meteorology', last_merit: 5257},
+  {name: 'Geology', last_merit: 5431}
+];
+
+const meritInput = document.getElementById('meritInput');
+const checkBtn = document.getElementById('checkBtn');
+const resultsArea = document.getElementById('resultsArea');
+const thresholdSelect = document.getElementById('thresholdSelect');
+const resetBtn = document.getElementById('resetBtn');
+
+function escapeHtml(text){
+  return text.replace(/[&<>'"`]/g, c => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;', '`':'&#96;'
+  })[c]);
+}
+
+function renderCard(subj, merit, threshold){
+  const diff = merit - subj.last_merit;
+  let status='Unlikely', color='var(--red)';
+  if(diff <= 0){ status='Probable'; color='var(--green)'; }
+  else if(diff <= threshold){ status='Possible'; color='var(--yellow)'; }
+
+  const margin = subj.last_merit - merit;
+  const marginText = margin >=0 ? `${margin} positions inside final range` : `${Math.abs(diff)} positions above final merit`;
+
+  const card = document.createElement('div');
+  card.className='subject card';
+  card.style.borderLeftColor=color;
+  card.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;">
+      <h3>${escapeHtml(subj.name)}</h3>
+      <span class="badge" style="background:${color}">${status}</span>
+    </div>
+    <div class="meta">Last Merit (2025): <strong>${subj.last_merit}</strong> • ${escapeHtml(marginText)}</div>
+  `;
+  return card;
+}
+
+function sortDepartments(list, merit, threshold){
+  return list.slice().sort((a,b)=>{
+    const diffA = merit - a.last_merit, diffB = merit - b.last_merit;
+    const rank = s => s <=0 ? 0 : (s <= threshold ? 1 : 2);
+    const sa = rank(diffA), sb = rank(diffB);
+    if(sa !== sb) return sa - sb;
+    return diffA - diffB;
+  });
+}
+
+function showResults(){
+  const merit = Number(meritInput.value);
+  const threshold = Number(thresholdSelect.value);
+  if(!merit || merit <=0){
+    resultsArea.innerHTML='<div class="small">Please enter a valid merit position.</div>';
+    return;
+  }
+  resultsArea.innerHTML='';
+  const sorted = sortDepartments(departments, merit, threshold);
+  sorted.forEach(sub => resultsArea.appendChild(renderCard(sub, merit, threshold)));
+}
+
+checkBtn.addEventListener('click', showResults);
+meritInput.addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); showResults(); }});
+resetBtn.addEventListener('click', () => { meritInput.value=''; resultsArea.innerHTML=''; });</script>
